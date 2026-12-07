@@ -1,29 +1,42 @@
 import prisma from "@/lib/prisma";
 
 export async function enrichCart(cart) {
-  const enriched = await Promise.all(
-    cart.map(async (item) => {
-      const menu = await prisma.menu.findUnique({
-        where: { id: item.menuId },
-        include: {
-          addOns: true,
-          restaurant: {
-            select: {
-              id: true,
-              qrCodeUrl: true,
-              kpayPhones: true,
-            },
-          },
+    const menuIds = cart.map(item => item.menuId);
+
+    const menus = await prisma.menu.findMany({
+        where: {
+            id: {
+                in: menuIds
+            }
         },
-      });
+        include: {
+            addOns: true,
+            restaurant: {
+                select: {
+                    id: true,
+                    qrCodeUrl: true,
+                    kpayPhones: true,
+                },
+            },
+        },
+    });
 
-      if (!menu) return null;
+    const menuMap = new Map(
+        menus.map(menu => [menu.id, menu])
+    );
 
-      return { ...item, menu };
-    })
-  );
+    return cart
+        .map(item => {
+            const menu = menuMap.get(item.menuId);
 
-  return enriched.filter(Boolean);
+            if (!menu) return null;
+
+            return {
+                ...item,
+                menu,
+            };
+        })
+        .filter(Boolean);
 }
 
 export function calculateTotal(enrichedCart) {
