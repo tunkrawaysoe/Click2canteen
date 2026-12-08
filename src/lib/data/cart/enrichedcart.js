@@ -42,6 +42,7 @@ export async function enrichCart(cart) {
                 menuId: item.menuId,
                 name: menu.name,
                 price: menu.price,
+                imageUrl: menu.imageUrl,
                 quantity: item.quantity,
                 addOns: selectedAddOns,
                 restaurant: menu.restaurant,
