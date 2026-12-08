@@ -1,7 +1,10 @@
+
 import prisma from "@/lib/prisma";
 
 export async function enrichCart(cart) {
-    const menuIds = cart.map(item => item.menuId);
+    if (!cart.length) return [];
+
+    const menuIds = [...new Set(cart.map(item => item.menuId))];
 
     const menus = await prisma.menu.findMany({
         where: {
@@ -31,25 +34,29 @@ export async function enrichCart(cart) {
 
             if (!menu) return null;
 
+            const selectedAddOns = menu.addOns.filter(addon =>
+                item.addOns.includes(addon.id)
+            );
+
             return {
-                ...item,
-                menu,
+                menuId: item.menuId,
+                name: menu.name,
+                price: menu.price,
+                quantity: item.quantity,
+                addOns: selectedAddOns,
+                restaurant: menu.restaurant,
             };
         })
         .filter(Boolean);
 }
 
 export function calculateTotal(enrichedCart) {
-  let total = 0;
-  for (const item of enrichedCart) {
-    const selectedAddOns = item.addOns.map((id) =>
-      item.menu.addOns.find((a) => a.id === id)
-    );
-    const addonTotal = selectedAddOns.reduce(
-      (sum, addon) => sum + (addon?.price || 0),
-      0
-    );
-    total += (item.menu.price + addonTotal) * item.quantity;
-  }
-  return total;
+    return enrichedCart.reduce((total, item) => {
+        const addonTotal = item.addOns.reduce(
+            (sum, addon) => sum + addon.price,
+            0
+        );
+
+        return total + (item.price + addonTotal) * item.quantity;
+    }, 0);
 }
